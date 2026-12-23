@@ -113,7 +113,19 @@ pub fn hash(bytes: impl AsRef<[u8]>) -> String {
 }
 
 pub fn contains(parent: &str, child: &str) -> bool {
-    parent == "." || parent == child || child.starts_with(&format!("{parent}/"))
+    parent == "."
+        || parent == child
+        || child
+            .strip_prefix(parent)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
+pub fn path_ancestors(path: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(path), |path| {
+        path.rsplit_once('/').map(|(parent, _)| parent)
+    })
+    .skip(1)
+    .chain((path != ".").then_some("."))
 }
 
 pub fn changed(file: &Value) -> bool {

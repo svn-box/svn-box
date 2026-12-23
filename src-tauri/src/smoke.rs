@@ -16,7 +16,7 @@ pub fn start(app: &AppHandle) {
     }
     let script = format!(
         "window.__SVNBOX_SMOKE__ = {};\n{}",
-        serde_json::json!({"output": output}),
+        serde_json::json!({"output": output, "bulk": std::env::var("SVNBOX_SMOKE_BULK").as_deref() == Ok("1")}),
         include_str!("../../scripts/native-smoke.js")
     );
     if let Some(window) = app.get_webview_window("main") {

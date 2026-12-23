@@ -131,7 +131,6 @@
 		"resolveConflictsBeforeMarkingDeleted": "Resolve conflicts in the selected paths before marking them for deletion.",
 		"relatedPathAddedParentDirectoryDescendantOrOther": "Related path: {{path}} (added parent, directory descendant, or other end of a move)",
 		"theCommitScopeIncludesConflictedMissingOrObstructed": "The commit scope includes conflicted, missing, or obstructed paths. Resolve them first.",
-		"theScopeExceedsDiskEntriesSelectASmaller": "The scope exceeds 2,000 disk entries. Select a smaller scope.",
 		"thisDirectoryOperationIncludesTheFollowingDescendantsOn": "This directory operation includes the following descendants on disk. Review each path.",
 		"addingToVersionControlRequiresThisParentDirectory": "Adding to version control requires this parent directory: {{ancestor}}",
 		"selectOneFileOrDirectoryToRename": "Select one file or directory to rename",
@@ -141,7 +140,6 @@
 		"theSvnIgnorePropertyOfParentDirectoryWill": "The svn:ignore property of parent directory {{path}} will change",
 		"thisFilenameContainsSvnIgnoreWildcardsAndCannot": "This filename contains SVN ignore wildcards and cannot be ignored directly in this version",
 		"theWorkingCopyRootCannotBeUsedFor": "The working copy root cannot be used for this operation",
-		"theOperationExceedsPathsSelectASmallerScope": "The operation exceeds 2,000 paths. Select a smaller scope.",
 		"revertingDiscardsUncommittedTextAndPropertyChangesIn": "Discarding local changes removes uncommitted text and property edits in this scope. Added paths leave version control; their files stay on disk. This cannot be undone and does not restore a historical revision.",
 		"deletingRemovesDiskContentAndSchedulesAnSvn": "Deleting removes disk content and schedules an SVN deletion. Uncommitted content may be permanently lost. This cannot be undone.",
 		"markResolvedOnlyAfterManuallyMergingAndSaving": "Mark resolved only after manually merging and saving. This accepts the current working file and clears conflict markers; it does not merge content automatically.",
@@ -171,7 +169,6 @@
 		"thisTargetBelongsToANestedWorkingCopy": "This target belongs to a nested working copy or external. Add it separately.",
 		"hidden": "[hidden]",
 		"unableToReadSvnWorkingCopyInformation": "Unable to read SVN working copy information",
-		"theOperationExceedsDiskEntriesSelectASmaller": "The operation exceeds 50,000 disk entries. Select a smaller scope.",
 		"queuedOperationCancelled": "Queued operation cancelled"
 	},
 	"operations": {

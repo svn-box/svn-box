@@ -8,7 +8,7 @@ use crate::{
 };
 use serde_json::{json, Value};
 use std::os::unix::fs::MetadataExt;
-use std::{fs, path::Path, time::Duration};
+use std::{collections::HashSet, fs, path::Path, time::Duration};
 
 impl Backend {
     pub fn checkout(&self, input: &Value, ctx: &Context) -> Result<Value> {
@@ -196,6 +196,41 @@ impl Backend {
         }
     }
 
+    fn command_with_targets<'a>(
+        &self,
+        wc: &Value,
+        mut args: Vec<String>,
+        paths: impl IntoIterator<Item = &'a String>,
+        ctx: &Context,
+    ) -> Result<()> {
+        let root = Path::new(s(wc, "path"));
+        let repo = self.repository(wc);
+        let mut targets = String::new();
+        for path in paths {
+            ctx.check()?;
+            let target = self.local(wc, path)?;
+            let target = target.to_string_lossy();
+            if target.contains(['\r', '\n', '\0']) {
+                return Err(error(
+                    "validation",
+                    "validation.pathsCannotContainLineBreaks",
+                ));
+            }
+            targets.push_str(&peg(&target));
+            targets.push('\n');
+        }
+        if targets.is_empty() {
+            return Err(error("validation", "svn.selectAnOperationTarget"));
+        }
+        // One SVN invocation keeps the commit atomic even when the paths exceed ARG_MAX.
+        let file = self.0.root.join(format!("targets-{}.txt", id()));
+        atomic_write(&file, targets.as_bytes(), 0o600)?;
+        args.extend(["--targets".into(), file.to_string_lossy().into_owned()]);
+        let result = self.command(args, Some(root), repo.as_ref(), ctx);
+        let _ = fs::remove_file(file);
+        result.map(|_| ())
+    }
+
     fn execute_review(&self, wc: Value, review: SavedReview, ctx: &Context) -> Result<usize> {
         let value = &review.value;
         let action = s(value, "action");
@@ -217,28 +252,23 @@ impl Backend {
                 "svn.filesOrPropertiesChangedAfterReviewRefreshAnd",
             ));
         }
-        let targets = paths
-            .iter()
-            .map(|p| self.local(&wc, p).map(|p| peg(&p.to_string_lossy())))
-            .collect::<Result<Vec<_>>>()?;
         if FILE_ACTIONS.contains(&action) {
             self.execute_content(&wc, &review, &snapshot, ctx)?;
         } else if action == "commit" {
             let message_file = self.0.root.join(format!("message-{}.txt", s(value, "id")));
             let message = s(value, "message");
             atomic_write(&message_file, message.as_bytes(), 0o600)?;
-            let mut args = vec![
+            let args = vec![
                 "commit".into(),
                 "--depth".into(),
                 "empty".into(),
                 "--file".into(),
                 message_file.to_string_lossy().into(),
-                "--".into(),
             ];
-            args.extend(targets);
-            let result = self.command(args, Some(root), repo.as_ref(), ctx);
+            let result = self.command_with_targets(&wc, args, &paths, ctx);
             let _ = fs::remove_file(message_file);
             result?;
+            let committed = paths.iter().collect::<HashSet<_>>();
             self.change(|state| {
                 if !message.trim().is_empty() {
                     let mut messages = vec![json!(message)];
@@ -256,7 +286,7 @@ impl Backend {
                 }
                 session["selected"] = json!(strings(&session["selected"])
                     .into_iter()
-                    .filter(|p| !paths.contains(p))
+                    .filter(|p| !committed.contains(p))
                     .collect::<Vec<_>>());
                 Ok(())
             })?;
@@ -333,7 +363,7 @@ impl Backend {
                 )?;
             }
         } else {
-            let mut args: Vec<String> = match action {
+            let args: Vec<String> = match action {
                 "resolve" => vec!["resolve", "--accept", "working", "--depth", "empty"],
                 "revert" => vec!["revert", "--depth", "infinity"],
                 "add" => vec!["add", "--parents", "--no-ignore"],
@@ -344,16 +374,11 @@ impl Backend {
             .into_iter()
             .map(str::to_owned)
             .collect();
-            args.push("--".into());
-            for path in &requested {
-                if !requested
-                    .iter()
-                    .any(|other| other != path && contains(other, path))
-                {
-                    args.push(peg(&self.local(&wc, path)?.to_string_lossy()));
-                }
-            }
-            self.command(args, Some(root), repo.as_ref(), ctx)?;
+            let selected = requested.iter().map(String::as_str).collect::<HashSet<_>>();
+            let roots = requested
+                .iter()
+                .filter(|path| !path_ancestors(path).any(|parent| selected.contains(parent)));
+            self.command_with_targets(&wc, args, roots, ctx)?;
         }
         let fresh = self.status(s(&wc, "id"), false, ctx)?;
         let count = items(&fresh["files"])

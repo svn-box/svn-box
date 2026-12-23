@@ -5,7 +5,12 @@ use crate::{
     state::{Backend, SavedReview},
 };
 use serde_json::{json, Value};
-use std::{collections::BTreeSet, fs, path::Path, time::Instant};
+use std::{
+    collections::{BTreeSet, HashSet},
+    fs,
+    path::Path,
+    time::Instant,
+};
 
 pub const FILE_ACTIONS: [&str; 6] = [
     "recover",
@@ -25,10 +30,16 @@ impl Backend {
             return Err(error("validation", "svn.selectAnOperationTarget"));
         }
         for path in &requested {
+            ctx.check()?;
             self.local(&wc, path)?;
         }
         let snapshot = self.scan(&wc, false, None, ctx)?;
         let files = items(&snapshot["files"]);
+        let requested_set = requested.iter().map(String::as_str).collect::<HashSet<_>>();
+        let in_scope = |path: &str| {
+            requested_set.contains(path)
+                || path_ancestors(path).any(|parent| requested_set.contains(parent))
+        };
         if files.iter().any(|file| {
             file["external"] == true
                 && requested.iter().any(|p| {
@@ -59,37 +70,46 @@ impl Backend {
         let mut reasons = vec![];
         if action == "commit" {
             let tracked = files.iter().filter(|f| changed(f)).collect::<Vec<_>>();
+            let tracked_paths = tracked
+                .iter()
+                .map(|file| s(file, "path"))
+                .collect::<HashSet<_>>();
             if let Some(path) = paths
                 .iter()
-                .find(|path| !tracked.iter().any(|file| s(file, "path") == *path))
+                .find(|path| !tracked_paths.contains(path.as_str()))
             {
                 return Err(error_message(
                     "stale",
                     &tr("svn.fileStatusHasChangedRefreshFirst").replace("{{path}}", path),
                 ));
             }
-            loop {
-                let sources = tracked
-                    .iter()
-                    .copied()
-                    .filter(|file| paths.contains(s(file, "path")))
-                    .collect::<Vec<_>>();
-                let mut added = vec![];
+            while paths.len() < tracked_paths.len() {
+                ctx.check()?;
+                let mut parents = HashSet::new();
+                let mut recursive = HashSet::new();
+                let mut moves = HashSet::new();
                 for file in &tracked {
-                    if paths.contains(s(file, "path")) {
+                    let path = s(file, "path");
+                    if !paths.contains(path) {
                         continue;
                     }
-                    let mandatory = sources.iter().any(|source| {
-                        let path = s(source, "path");
-                        (s(file, "item") == "added" && contains(s(file, "path"), path))
-                            || (s(source, "kind") == "dir"
-                                && ["added", "deleted", "replaced"].contains(&s(source, "item"))
-                                && contains(path, s(file, "path")))
-                            || s(source, "movedFrom") == s(file, "path")
-                            || s(source, "movedTo") == s(file, "path")
-                    });
-                    if mandatory {
-                        added.push(s(file, "path").to_owned());
+                    parents.extend(path_ancestors(path));
+                    if s(file, "kind") == "dir"
+                        && ["added", "deleted", "replaced"].contains(&s(file, "item"))
+                    {
+                        recursive.insert(path);
+                    }
+                    moves.extend([s(file, "movedFrom"), s(file, "movedTo")]);
+                }
+                let mut added = vec![];
+                for file in &tracked {
+                    let path = s(file, "path");
+                    if !paths.contains(path)
+                        && ((s(file, "item") == "added" && parents.contains(path))
+                            || path_ancestors(path).any(|parent| recursive.contains(parent))
+                            || moves.contains(path))
+                    {
+                        added.push(path.to_owned());
                     }
                 }
                 if added.is_empty() {
@@ -121,7 +141,7 @@ impl Backend {
             let mut missing = BTreeSet::new();
             for file in &files {
                 let path = s(file, "path");
-                if !requested.iter().any(|root| contains(root, path)) {
+                if !in_scope(path) {
                     continue;
                 }
                 if conflict(file) {
@@ -150,7 +170,7 @@ impl Backend {
             paths = missing;
         } else if ["revert", "delete", "add"].contains(&action) {
             for file in &files {
-                if requested.iter().any(|p| contains(p, s(file, "path")))
+                if in_scope(s(file, "path"))
                     && (changed(file) || ["unversioned", "ignored"].contains(&s(file, "item")))
                 {
                     paths.insert(s(file, "path").into());
@@ -159,12 +179,6 @@ impl Backend {
         }
         if ["add", "delete", "rename"].contains(&action) {
             let disk = self.disk_paths(&wc, &requested, ctx)?;
-            if disk.len() > 2000 {
-                return Err(error(
-                    "validation",
-                    "svn.theScopeExceedsDiskEntriesSelectASmaller",
-                ));
-            }
             if disk.len() > requested.len() {
                 reasons.push(tr(
                     "svn.thisDirectoryOperationIncludesTheFollowingDescendantsOn",
@@ -173,6 +187,11 @@ impl Backend {
             paths.extend(disk);
         }
         if action == "add" {
+            let versioned = files
+                .iter()
+                .filter(|file| !["unversioned", "ignored"].contains(&s(file, "item")))
+                .map(|file| s(file, "path"))
+                .collect::<HashSet<_>>();
             for path in &requested {
                 let mut parent = Path::new(path).parent();
                 while let Some(ancestor) = parent {
@@ -180,9 +199,7 @@ impl Backend {
                     if name.is_empty() || name == "." {
                         break;
                     }
-                    if files.iter().any(|f| {
-                        s(f, "path") == name && !["unversioned", "ignored"].contains(&s(f, "item"))
-                    }) {
+                    if versioned.contains(name.as_ref()) {
                         break;
                     }
                     if paths.insert(name.to_string()) {
@@ -344,12 +361,6 @@ impl Backend {
                     return Err(error("validation", "fileVersions.unfinishedMerge"));
                 }
             }
-        }
-        if paths.len() > 2000 {
-            return Err(error(
-                "validation",
-                "svn.theOperationExceedsPathsSelectASmallerScope",
-            ));
         }
         let mut review = json!({
             "id": id(),

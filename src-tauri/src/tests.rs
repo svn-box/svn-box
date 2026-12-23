@@ -121,6 +121,24 @@ fn execute(f: &Fixture, review: Value) -> Value {
 }
 
 #[test]
+fn large_session_and_review_lists_still_validate_individual_paths() {
+    let paths = (0..10_001).map(|i| format!("file-{i}")).collect::<Vec<_>>();
+    let session = json!({"wcId":"copy", "patch":{"selected":paths, "expanded":paths}});
+    validate("session", &session).unwrap();
+    let mut review = json!({"wcId":"copy", "action":"commit", "paths":paths});
+    validate("review", &review).unwrap();
+    for invalid in ["a\nb", "a\rb", "a\0b"] {
+        review["paths"][10_000] = json!(invalid);
+        assert!(validate("review", &review).is_err());
+        assert!(validate(
+            "session",
+            &json!({"wcId":"copy", "patch":{"selected":[invalid]}})
+        )
+        .is_err());
+    }
+}
+
+#[test]
 fn blank_commit_messages_create_revisions_without_crowding_recent_messages() {
     let f = fixture();
     for (index, message) in ["Reusable message", "", "  \t "].iter().enumerate() {

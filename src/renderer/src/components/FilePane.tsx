@@ -2,7 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, ChevronDown, LoaderCircle, MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
 import { canMarkDeleted, isChanged, isConflict, type FileStatus, type Filter, type WorkingCopy, type WorkspaceSession } from '../../../shared/types';
-import { MAX_PATHS } from '../../../shared/validation';
 import { useStatus } from '../queries/hooks';
 import { useSessionSlice, workspaceStore } from '../state/workspace';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu';
@@ -42,6 +41,7 @@ export function FilePane({
 	const fileSearch = session.fileSearch ?? '';
 	const fileHeader = useRef<HTMLDivElement>(null);
 	const pane = useRef<HTMLDivElement>(null);
+	const expandedPaths = useMemo(() => new Set(session.expanded), [session.expanded]);
 	const visibleFiles = useMemo(() => {
 		const all = snapshot?.files ?? [];
 		const changes = all.filter((file) => isChanged(file) || file.item === 'unversioned' || file.item === 'ignored');
@@ -73,21 +73,21 @@ export function FilePane({
 				return false;
 			}
 			if (tree && file.path !== '.') {
-				if (!session.expanded.includes('.')) {
+				if (!expandedPaths.has('.')) {
 					return false;
 				}
 				const ancestors = parent(file.path).split('/').filter(Boolean);
 				let path = '';
 				for (const ancestor of ancestors) {
 					path = path ? `${path}/${ancestor}` : ancestor;
-					if (!session.expanded.includes(path)) {
+					if (!expandedPaths.has(path)) {
 						return false;
 					}
 				}
 			}
 			return true;
 		});
-	}, [snapshot, session.view, session.filter, session.expanded, fileSearch]);
+	}, [snapshot, session.view, session.filter, expandedPaths, fileSearch]);
 	const adding = session.filter === 'unversioned';
 	const selectable = useMemo(() => {
 		if (!adding && session.filter !== 'deleted') {
@@ -109,7 +109,6 @@ export function FilePane({
 		});
 	}, [selectable]);
 	const allChecked = selectable.size > 0 && checked.size === selectable.size;
-	const overLimit = checked.size > MAX_PATHS;
 
 	function togglePath(path: string, include: boolean) {
 		setChecked((previous) => {
@@ -184,7 +183,7 @@ export function FilePane({
 		} else if (['ArrowRight', 'ArrowLeft'].includes(event.key) && treeView && currentFile) {
 			event.preventDefault();
 			event.currentTarget.focus();
-			const expanded = session.expanded.includes(currentFile.path);
+			const expanded = expandedPaths.has(currentFile.path);
 			if (event.key === 'ArrowRight' && currentFile.kind === 'dir') {
 				if (!expanded) {
 					patchSession({ expanded: [...session.expanded, currentFile.path] });
@@ -321,7 +320,7 @@ export function FilePane({
 								file={file}
 								name={file.path === '.' ? wc.name : leaf(file.path)}
 								depth={depthOf(file)}
-								expanded={session.expanded.includes(file.path)}
+								expanded={expandedPaths.has(file.path)}
 								showParent={!treeView}
 								checkbox={
 									adding || selectable.has(file.path) ? (
@@ -338,7 +337,7 @@ export function FilePane({
 								onSelect={() => patchSession({ currentPath: file.path })}
 								onToggle={() =>
 									patchSession({
-										expanded: session.expanded.includes(file.path) ? session.expanded.filter((path) => path !== file.path) : [...session.expanded, file.path],
+										expanded: expandedPaths.has(file.path) ? session.expanded.filter((path) => path !== file.path) : [...session.expanded, file.path],
 									})
 								}
 								onOpen={() => {
@@ -381,7 +380,7 @@ export function FilePane({
 			)}
 			<div className="list-footer">
 				<span>
-					{overLimit ? t('svn.theOperationExceedsPathsSelectASmallerScope') : t('filePane.paths', { count: visibleFiles.length })}
+					{t('filePane.paths', { count: visibleFiles.length })}
 					{!batch && (
 						<>
 							<span className="separator-dot">·</span>
@@ -391,7 +390,7 @@ export function FilePane({
 					)}
 				</span>
 				{batch ? (
-					<Button size="sm" disabled={busy || !checked.size || overLimit} onClick={() => void requestReview(adding ? 'add' : 'mark-deleted', [...checked])}>
+					<Button size="sm" disabled={busy || !checked.size} onClick={() => void requestReview(adding ? 'add' : 'mark-deleted', [...checked])}>
 						{adding ? <Plus /> : <Trash2 />}
 						{t(adding ? 'filePane.addSelected' : 'filePane.markSelectedDeleted', { count: checked.size })}
 					</Button>

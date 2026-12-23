@@ -131,7 +131,6 @@
 		"resolveConflictsBeforeMarkingDeleted": "请先解决所选路径中的冲突，再标记为删除。",
 		"relatedPathAddedParentDirectoryDescendantOrOther": "关联范围：{{path}}（新增父目录、目录后代或移动另一端）",
 		"theCommitScopeIncludesConflictedMissingOrObstructed": "提交范围包含冲突、缺失或阻塞路径，请先处理",
-		"theScopeExceedsDiskEntriesSelectASmaller": "范围超过 2000 个磁盘条目，请缩小范围",
 		"thisDirectoryOperationIncludesTheFollowingDescendantsOn": "目录操作包含下列磁盘后代路径，请逐项核对。",
 		"addingToVersionControlRequiresThisParentDirectory": "加入版本控制需要新增父目录：{{ancestor}}",
 		"selectOneFileOrDirectoryToRename": "请选择一个文件或目录进行重命名",
@@ -141,7 +140,6 @@
 		"theSvnIgnorePropertyOfParentDirectoryWill": "将修改父目录 {{path}} 的 svn:ignore 属性",
 		"thisFilenameContainsSvnIgnoreWildcardsAndCannot": "此文件名含 SVN 忽略通配符，首版不支持直接忽略",
 		"theWorkingCopyRootCannotBeUsedFor": "不允许对此操作使用工作副本根目录",
-		"theOperationExceedsPathsSelectASmallerScope": "单次操作超过 2000 个路径，请缩小范围",
 		"revertingDiscardsUncommittedTextAndPropertyChangesIn": "将丢弃范围内未提交的文本和属性修改；新增路径会退出版本控制，但磁盘文件会保留。此操作无法撤销，不会恢复历史版本。",
 		"deletingRemovesDiskContentAndSchedulesAnSvn": "删除会移除磁盘内容并安排 SVN 删除；未提交内容可能永久丢失。此操作无法撤销。",
 		"markResolvedOnlyAfterManuallyMergingAndSaving": "仅在已手动合并并保存后标记为解决。将接受当前工作文件，清除冲突标记；不会自动合并内容。",
@@ -171,7 +169,6 @@
 		"thisTargetBelongsToANestedWorkingCopy": "目标属于嵌套工作副本或 external，请将其单独添加管理",
 		"hidden": "[已隐藏]",
 		"unableToReadSvnWorkingCopyInformation": "无法读取 SVN 工作副本信息",
-		"theOperationExceedsDiskEntriesSelectASmaller": "操作范围超过 50000 个磁盘条目，请缩小范围",
 		"queuedOperationCancelled": "等待中的操作已取消"
 	},
 	"operations": {

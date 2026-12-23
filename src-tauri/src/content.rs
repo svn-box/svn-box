@@ -185,20 +185,13 @@ impl Backend {
             if !visited.insert(path.clone()) {
                 continue;
             }
-            if visited.len() > 50000 {
-                return Err(error(
-                    "validation",
-                    "svn.theOperationExceedsDiskEntriesSelectASmaller",
-                ));
-            }
             let target = self.local(wc, &path)?;
             paths.push(path.clone());
             match fs::symlink_metadata(&target) {
                 Ok(m) if m.is_dir() => {
-                    let mut children =
-                        fs::read_dir(&target)?.collect::<std::result::Result<Vec<_>, _>>()?;
-                    children.sort_by_key(|e| e.file_name());
-                    for entry in children.into_iter().rev() {
+                    for entry in fs::read_dir(&target)? {
+                        ctx.check()?;
+                        let entry = entry?;
                         if entry.file_name() != ".svn" {
                             stack.push(relative(Path::new(s(wc, "path")), &entry.path())?);
                         }

@@ -96,7 +96,7 @@ pub fn validate(method: &str, input: &Value) -> Result<()> {
                 let values = value.as_array().ok_or_else(|| {
                     error_message("validation", "Expected path or identifier list")
                 })?;
-                if values.len() > if key == "ids" { 1000 } else { 2000 }
+                if (key == "ids" && values.len() > 1000)
                     || values.iter().any(|v| {
                         v.as_str()
                             .is_none_or(|s| s.len() > 32768 || s.contains(['\n', '\r', '\0']))
@@ -252,11 +252,11 @@ fn valid_session(input: &Value) -> bool {
                     .is_some_and(|text| text.len() <= 32768 && !text.contains('\0')),
                 "selected" | "expanded" | "historyCollapsedDates" => {
                     value.as_array().is_some_and(|items| {
-                        items.len() <= 10000
+                        (key != "historyCollapsedDates" || items.len() <= 10000)
                             && items.iter().all(|value| {
-                                value
-                                    .as_str()
-                                    .is_some_and(|text| text.len() <= 32768 && !text.contains('\0'))
+                                value.as_str().is_some_and(|text| {
+                                    text.len() <= 32768 && !text.contains(['\0', '\r', '\n'])
+                                })
                             })
                     })
                 }

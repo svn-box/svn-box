@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { ChevronDown, Clock3, LoaderCircle, ShieldCheck, Upload } from 'lucide-react';
 import type { FileStatus, WorkingCopy } from '../../../shared/types';
 import { workspaceStore, useWorkspaceSession, useWorkspaceStore } from '../state/workspace';
@@ -34,10 +34,11 @@ export function CommitPanel({
 
 	const onPatch = (patch: Partial<typeof session>) => workspaceStore.getState().patchSession(patch, copy.id);
 
-	const selected = files.filter((file) => session.selected.includes(file.path));
+	const selectedPaths = useMemo(() => new Set(session.selected), [session.selected]);
+	const selected = files.filter((file) => selectedPaths.has(file.path));
 
 	function toggle(path: string) {
-		onPatch({ selected: session.selected.includes(path) ? session.selected.filter((item) => item !== path) : [...session.selected, path] });
+		onPatch({ selected: selectedPaths.has(path) ? session.selected.filter((item) => item !== path) : [...session.selected, path] });
 	}
 
 	return (
@@ -129,7 +130,7 @@ export function CommitPanel({
 												aria-label={t('commitPanel.commit2', {
 													path: file.path,
 												})}
-												checked={session.selected.includes(file.path)}
+												checked={selectedPaths.has(file.path)}
 												onChange={() => toggle(file.path)}
 											/>
 										</span>

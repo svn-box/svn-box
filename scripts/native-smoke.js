@@ -111,12 +111,56 @@
 		);
 	}
 
+	async function checkBulkCommit(wcId) {
+		await filterByStatus('未受控');
+		await waitFor(() => document.querySelector('.file-row input[type="checkbox"]'));
+		document.querySelector('.file-row input[type="checkbox"]').focus();
+		await invoke('smoke_menu', { action: 'cmd-a' });
+		const add = () => button('加入版本控制（4240 项）');
+		await waitFor(() => add() && !add().disabled);
+		add().click();
+		const openCommit = () =>
+			[...document.querySelectorAll('.project-actions button')].find((item) => item.textContent.includes('提交') && item.textContent.includes('4240') && !item.disabled);
+		await waitFor(openCommit, 90000);
+		assert(!document.querySelector('[role="dialog"]'), 'Command-A adds all 4240 unversioned paths in one operation');
+		openCommit().click();
+		const all = () => document.querySelector('.commit-select-all input');
+		await waitFor(all);
+		all().click();
+		await waitFor(() => all().checked && document.querySelector('.draft-save').textContent.includes('草稿已自动保存'));
+		const persisted = (await window.svnbox.call('state')).sessions[wcId].selected;
+		assert(new Set(persisted).size === 4240, 'Rust saves all 4240 checked paths');
+		button('稍后继续').click();
+		await waitFor(() => !document.querySelector('[role="dialog"]'));
+		openCommit().click();
+		await waitFor(() => all()?.checked);
+		assert(document.querySelector('.commit-modal .dialog-footer').textContent.includes('已选 4240 / 4240 项'), 'Reopening the commit dialog retains the full selection');
+		let result;
+		const unsubscribe = window.svnbox.onOperation((op) => {
+			if (!['waiting', 'running'].includes(op.state)) {
+				result = op;
+			}
+		});
+		button('提交').click();
+		await waitFor(() => result, 90000);
+		unsubscribe();
+		assert(result.state === 'success', 'Large commit succeeds with an empty message');
+		const [entry] = await window.svnbox.call('log', { wcId });
+		assert(entry.revision === 2 && entry.paths.length === 4240 && entry.message === '', 'All 4240 files are committed in a single revision');
+		assert(!(await window.svnbox.call('state')).sessions[wcId].selected.length, 'Successful commit clears the saved selection');
+	}
+
 	try {
 		await waitFor(() => window.svnbox && document.querySelector('.app-shell') && document.body.innerText.includes('Native SVNBox'));
 		assert(!document.querySelector('.fatal'), 'React workspace renders in the native WebKit view');
 		const state = await window.svnbox.call('state');
 		assert(state.workingCopies.length === 1, 'Native workspace state reaches the renderer');
 		const wcId = state.workingCopies[0].id;
+		if (window.__SVNBOX_SMOKE__.bulk) {
+			await checkBulkCommit(wcId);
+			await invoke('smoke_report', { report: { success: true, checks } });
+			return;
+		}
 		const detected = await window.svnbox.call('detect', {});
 		assert(detected.ok && detected.version.startsWith('1.'), 'Rust detects the bundled SVN runtime');
 		const snapshot = await window.svnbox.call('status', { wcId });
