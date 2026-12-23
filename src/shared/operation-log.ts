@@ -7,6 +7,7 @@ const actions = [
 	'add',
 	'rename',
 	'delete',
+	'mark-deleted',
 	'ignore',
 	'revert',
 	'resolve',

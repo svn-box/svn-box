@@ -75,7 +75,7 @@ export function WorkingCopyView({
 							compareFile={compareFile}
 							onTogglePreview={() => setPreviewHidden((value) => !value)}
 							busy={busy}
-							onAdd={(paths) => requestReview('add', paths)}
+							requestReview={requestReview}
 						/>
 					)}
 					{showPreview && (
@@ -102,7 +102,7 @@ export function WorkingCopyView({
 							aria-orientation="vertical"
 							onPointerDown={(event) => resize(event, 'details')}
 						/>
-						<DetailsPanel wc={wc} requestReview={requestReview} refresh={refresh} />{' '}
+						<DetailsPanel wc={wc} requestReview={requestReview} refresh={refresh} busy={busy} />{' '}
 					</>
 				)}
 			</div>

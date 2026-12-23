@@ -128,6 +128,7 @@
 		"selectAnOperationTarget": "Select an operation target",
 		"theScopeIncludesAnExternalManageDirectoryExternals": "The scope includes an external. Manage directory externals as separate working copies and use the SVN command line for file externals.",
 		"fileStatusHasChangedRefreshFirst": "File status has changed. Refresh first: {{path}}",
+		"resolveConflictsBeforeMarkingDeleted": "Resolve conflicts in the selected paths before marking them for deletion.",
 		"relatedPathAddedParentDirectoryDescendantOrOther": "Related path: {{path}} (added parent, directory descendant, or other end of a move)",
 		"theCommitScopeIncludesConflictedMissingOrObstructed": "The commit scope includes conflicted, missing, or obstructed paths. Resolve them first.",
 		"theScopeExceedsDiskEntriesSelectASmaller": "The scope exceeds 2,000 disk entries. Select a smaller scope.",
@@ -180,6 +181,7 @@
 		"add": "Add to Version Control",
 		"rename": "Rename",
 		"delete": "Delete Paths",
+		"mark-deleted": "Mark for Deletion",
 		"ignore": "Ignore Paths",
 		"revert": "Discard Local Changes",
 		"resolve": "Mark Conflicts Resolved",
@@ -421,7 +423,8 @@
 		"backToReview": "Back to Review",
 		"selectedScope": "Selected: {{selected}} · Total paths: {{total}}",
 		"commitAdditionalPaths": "This commit also includes these paths",
-		"addAdditionalPaths": "These paths will also be added"
+		"addAdditionalPaths": "These paths will also be added",
+		"markAdditionalPathsDeleted": "These missing paths will also be marked for deletion"
 	},
 	"diffView": {
 		"diffPreview": "Diff Preview",
@@ -463,6 +466,9 @@
 		"selectAllResults": "Select all matching unversioned items",
 		"selectForAdd": "Select {{path}} to add to version control",
 		"addSelected": "Add to Version Control ({{count}})",
+		"selectAllMissing": "Select all matching missing items",
+		"selectForDeletion": "Select {{path}} for deletion",
+		"markSelectedDeleted": "Mark for Deletion ({{count}})",
 		"includesChildren": "Includes children, even ignored items",
 		"containsChanges": "Contains Changes",
 		"noLocalChanges": "No Local Changes",

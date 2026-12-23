@@ -35,6 +35,7 @@ impl Backend {
                     contains(s(file, "path"), p)
                         || ([
                             "delete",
+                            "mark-deleted",
                             "rename",
                             "revert",
                             "add",
@@ -68,21 +69,26 @@ impl Backend {
                 ));
             }
             loop {
+                let sources = tracked
+                    .iter()
+                    .copied()
+                    .filter(|file| paths.contains(s(file, "path")))
+                    .collect::<Vec<_>>();
                 let mut added = vec![];
                 for file in &tracked {
-                    let mandatory = paths.iter().any(|path| {
-                        let source = tracked.iter().find(|f| s(f, "path") == path);
+                    if paths.contains(s(file, "path")) {
+                        continue;
+                    }
+                    let mandatory = sources.iter().any(|source| {
+                        let path = s(source, "path");
                         (s(file, "item") == "added" && contains(s(file, "path"), path))
-                            || source.is_some_and(|source| {
-                                (s(source, "kind") == "dir"
-                                    && ["added", "deleted", "replaced"]
-                                        .contains(&s(source, "item"))
-                                    && contains(path, s(file, "path")))
-                                    || s(source, "movedFrom") == s(file, "path")
-                                    || s(source, "movedTo") == s(file, "path")
-                            })
+                            || (s(source, "kind") == "dir"
+                                && ["added", "deleted", "replaced"].contains(&s(source, "item"))
+                                && contains(path, s(file, "path")))
+                            || s(source, "movedFrom") == s(file, "path")
+                            || s(source, "movedTo") == s(file, "path")
                     });
-                    if mandatory && !paths.contains(s(file, "path")) {
+                    if mandatory {
                         added.push(s(file, "path").to_owned());
                     }
                 }
@@ -107,6 +113,41 @@ impl Backend {
                     "svn.theCommitScopeIncludesConflictedMissingOrObstructed",
                 ));
             }
+        } else if action == "mark-deleted" {
+            if paths.contains(".") {
+                return Err(error("validation", "svn.theWorkingCopyRootCannotBeUsedFor"));
+            }
+            // A missing directory has no disk entries. SVN still tracks its descendants.
+            let mut missing = BTreeSet::new();
+            for file in &files {
+                let path = s(file, "path");
+                if !requested.iter().any(|root| contains(root, path)) {
+                    continue;
+                }
+                if conflict(file) {
+                    return Err(error(
+                        "conflict",
+                        "svn.resolveConflictsBeforeMarkingDeleted",
+                    ));
+                }
+                if s(file, "item") == "deleted" && !paths.contains(path) {
+                    continue;
+                }
+                if s(file, "item") != "missing" {
+                    return Err(error_message(
+                        "stale",
+                        &tr("svn.fileStatusHasChangedRefreshFirst").replace("{{path}}", path),
+                    ));
+                }
+                missing.insert(path.to_owned());
+            }
+            if let Some(path) = paths.difference(&missing).next() {
+                return Err(error_message(
+                    "stale",
+                    &tr("svn.fileStatusHasChangedRefreshFirst").replace("{{path}}", path),
+                ));
+            }
+            paths = missing;
         } else if ["revert", "delete", "add"].contains(&action) {
             for file in &files {
                 if requested.iter().any(|p| contains(p, s(file, "path")))

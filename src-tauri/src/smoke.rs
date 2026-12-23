@@ -92,6 +92,7 @@ pub async fn smoke_snapshot(
     if ![
         "workspace",
         "commit",
+        "missing",
         "settings",
         "update-current",
         "update-error",

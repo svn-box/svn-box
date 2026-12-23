@@ -89,6 +89,8 @@ Select a working copy in the sidebar. Browse its files, show only changed items,
 
 Press **⌘↵** to prepare a commit. Select files and click **Commit**. The message is optional. When adding or committing files, svnbox asks for confirmation only if SVN needs to include additional paths. Drafts are saved separately for each working copy.
 
+For versioned files or folders removed in Finder, choose **Mark for Deletion** from the context menu or file details. To handle several at once, filter by **Deleted** and check the missing items, or press **⌘A** in the list to select all matching missing items. Commit the scheduled deletions to remove them from the repository.
+
 ### Refresh and update
 
 Returning to svnbox refreshes the current working copy’s local status. Press **⌘R** to refresh it manually. Press **⌘U** to update the working copy from its repository. Open operation logs with **⌘J** to inspect output or cancel an active task. Cancellation does not undo changes already completed.

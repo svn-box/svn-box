@@ -1,8 +1,8 @@
 import { TextConflictActions } from './TextConflictActions';
 import { useTranslation } from 'react-i18next';
 import { Fragment } from 'react';
-import { CircleAlert, Folder, History, Info, LoaderCircle, X } from 'lucide-react';
-import { isConflict, type Action, type WorkingCopy, type WorkspaceSession } from '../../../shared/types';
+import { CircleAlert, Folder, History, Info, LoaderCircle, Trash2, X } from 'lucide-react';
+import { canMarkDeleted, isConflict, type Action, type WorkingCopy, type WorkspaceSession } from '../../../shared/types';
 import { useFileInfo, useHistoryEntries, useStatus } from '../queries/hooks';
 import { useSessionSlice, useWorkspaceStore, workspaceStore } from '../state/workspace';
 import { api } from '../lib/api';
@@ -11,7 +11,15 @@ import { Button } from './ui/button';
 import { FileIcon } from './FileIcon';
 import { fmtDate, leaf, StatusBadge } from './file-presentation';
 
-export function DetailsPanel({ wc, requestReview, refresh }: { wc: WorkingCopy; requestReview: (action: Action, paths: string[]) => unknown; refresh: (id: string) => unknown }) {
+interface DetailsProps {
+	wc: WorkingCopy;
+	requestReview: (action: Action, paths: string[]) => unknown;
+	refresh: (id: string) => unknown;
+	busy: boolean;
+}
+
+export function DetailsPanel(props: DetailsProps) {
+	const { wc } = props;
 	const { t } = useTranslation();
 	const session = useSessionSlice(wc.id, ['view']);
 	const detailsWidth = useWorkspaceStore((state) => state.detailsWidth);
@@ -27,7 +35,7 @@ export function DetailsPanel({ wc, requestReview, refresh }: { wc: WorkingCopy; 
 					<X size={13} />
 				</button>
 			</div>
-			{session.view === 'history' ? <HistoryDetails wcId={wc.id} /> : <FileDetails wc={wc} requestReview={requestReview} refresh={refresh} />}
+			{session.view === 'history' ? <HistoryDetails wcId={wc.id} /> : <FileDetails {...props} />}
 		</aside>
 	);
 }
@@ -79,7 +87,7 @@ function HistoryDetails({ wcId }: { wcId: string }) {
 	);
 }
 
-function FileDetails({ wc, requestReview, refresh }: { wc: WorkingCopy; requestReview: (action: Action, paths: string[]) => unknown; refresh: (id: string) => unknown }) {
+function FileDetails({ wc, requestReview, refresh, busy }: DetailsProps) {
 	const { t } = useTranslation();
 	const session = useSessionSlice(wc.id, ['currentPath']);
 
@@ -203,16 +211,23 @@ function FileDetails({ wc, requestReview, refresh }: { wc: WorkingCopy; requestR
 				</details>
 			)}
 			<div className="detail-bottom-actions">
-				<Button
-					variant="outline"
-					size="sm"
-					onClick={() => {
-						void api.call('system', { wcId: wc.id, path: session.currentPath, action: 'reveal' }).catch(showError);
-					}}
-				>
-					<Folder />
-					{t('workspace.revealInFinder')}
-				</Button>
+				{currentFile && canMarkDeleted(currentFile) ? (
+					<Button variant="outline" size="sm" disabled={busy} onClick={() => void requestReview('mark-deleted', [currentFile.path])}>
+						<Trash2 />
+						{t('operations.mark-deleted')}
+					</Button>
+				) : (
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => {
+							void api.call('system', { wcId: wc.id, path: session.currentPath, action: 'reveal' }).catch(showError);
+						}}
+					>
+						<Folder />
+						{t('workspace.revealInFinder')}
+					</Button>
+				)}
 				<Button
 					variant="ghost"
 					size="sm"

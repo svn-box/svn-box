@@ -34,7 +34,7 @@ import {
 	Trash2,
 	Upload,
 } from 'lucide-react';
-import { isChanged, isConflict, isOperationActive, type Action, type AppState, type Operation, type Review, type WorkspaceSession } from '../../shared/types';
+import { canMarkDeleted, isChanged, isConflict, isOperationActive, type Action, type AppState, type Operation, type Review, type WorkspaceSession } from '../../shared/types';
 import { Button } from './components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './components/ui/dropdown-menu';
 import { api, errorText, Modal, RemoteDialog, ReviewDialog, SettingsDialog } from './components/Dialogs';
@@ -232,7 +232,8 @@ export function App() {
 				message,
 			});
 			const selected = new Set(paths);
-			if ((action === 'add' || action === 'commit') && !next.warning && next.paths.length === selected.size && next.paths.every((path) => selected.has(path))) {
+			const direct = ['add', 'commit', 'mark-deleted'].includes(action);
+			if (direct && !next.warning && next.paths.length === selected.size && next.paths.every((path) => selected.has(path))) {
 				acceptOperation(await api.call('execute', { reviewId: next.id }));
 			} else {
 				setReview(next);
@@ -412,9 +413,14 @@ export function App() {
 				</DropdownMenuItem>,
 			],
 			[
-				file && isChanged(file) && !isConflict(file) && (
+				file && commitFiles.includes(file) && (
 					<DropdownMenuItem key="commit" icon={<Upload />} onSelect={() => openCommit([path])}>
 						{t('workspace.commitThisPath')}
+					</DropdownMenuItem>
+				),
+				file && canMarkDeleted(file) && (
+					<DropdownMenuItem key="mark-deleted" icon={<Trash2 />} disabled={busyWrite || reviewing} onSelect={() => void requestReview('mark-deleted', [path])}>
+						{t('operations.mark-deleted')}
 					</DropdownMenuItem>
 				),
 				file?.item === 'unversioned' && (

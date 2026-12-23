@@ -6,7 +6,7 @@ use crate::{
 };
 use roxmltree::{Document, Node};
 use serde_json::{json, Map, Value};
-use std::{fs, path::Path, time::Duration};
+use std::{collections::HashMap, fs, path::Path, time::Duration};
 
 fn child_text(node: Node<'_, '_>, name: &str) -> String {
     node.children()
@@ -291,18 +291,14 @@ impl Backend {
             let kind = match fs::symlink_metadata(&target) {
                 Ok(m) => {
                     if m.is_dir() {
-                        "dir".into()
+                        "dir"
                     } else if m.is_symlink() {
-                        "symlink".into()
+                        "symlink"
                     } else {
-                        "file".into()
+                        "file"
                     }
                 }
-                Err(_) if ["deleted", "missing", "replaced"].contains(&item.as_str()) => self
-                    .info_at(&target.to_string_lossy(), Some(&root), repo.as_ref(), ctx)
-                    .map(|v| s(&v, "kind").to_owned())
-                    .unwrap_or("unknown".into()),
-                Err(_) => "unknown".into(),
+                Err(_) => "unknown",
             };
             let commit = status.children().find(|n| n.has_tag_name("commit"));
             let mut file = json!({
@@ -330,6 +326,7 @@ impl Backend {
             }
             files.push(file);
         }
+        self.fill_missing_kinds(&mut files, &root, repo.as_ref(), ctx)?;
         files.sort_by(|a, b| s(a, "path").cmp(s(b, "path")));
         let mut result = json!({
             "wcId": wc["id"],
@@ -609,5 +606,53 @@ impl Backend {
             })
             .collect::<Vec<_>>();
         Ok(json!(entries))
+    }
+
+    fn fill_missing_kinds(
+        &self,
+        files: &mut [Value],
+        root: &Path,
+        repo: Option<&Value>,
+        ctx: &Context,
+    ) -> Result<()> {
+        // Status XML omits node kinds. Query the working copy in batches for absent trees.
+        let mut absent = files
+            .iter_mut()
+            .filter(|file| {
+                file["kind"] == "unknown"
+                    && ["deleted", "missing", "replaced"].contains(&s(file, "item"))
+            })
+            .collect::<Vec<_>>();
+        for batch in absent.chunks_mut(128) {
+            let mut args = vec!["info".into(), "--xml".into(), "--".into()];
+            args.extend(
+                batch
+                    .iter()
+                    .map(|file| peg(&root.join(s(file, "path")).to_string_lossy())),
+            );
+            let mut kinds = HashMap::new();
+            if let Ok(output) = self.command(args, Some(root), repo, ctx) {
+                let xml = output.text();
+                let doc = parse_xml(&xml)?;
+                for entry in doc
+                    .descendants()
+                    .filter(|entry| entry.has_tag_name("entry"))
+                {
+                    kinds.insert(root.join(attr(entry, "path")), attr(entry, "kind"));
+                }
+            }
+            for file in batch {
+                ctx.check()?;
+                let target = root.join(s(file, "path"));
+                if let Some(kind) = kinds.get(&target) {
+                    file["kind"] = json!(kind);
+                } else if let Ok(info) =
+                    self.info_at(&target.to_string_lossy(), Some(root), repo, ctx)
+                {
+                    file["kind"] = info["kind"].clone();
+                }
+            }
+        }
+        ctx.check()
     }
 }

@@ -23,12 +23,49 @@
 		return [...document.querySelectorAll('button')].find((button) => button.textContent.trim() === label || button.getAttribute('aria-label') === label);
 	}
 
-	async function checkBatchAdd(wcId) {
+	async function filterByStatus(label) {
 		document.querySelector('.status-filter').click();
-		const option = () => [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === '未受控');
+		const option = () => [...document.querySelectorAll('[role="option"]')].find((item) => item.textContent.trim() === label);
 		await waitFor(option);
 		option().click();
 		await waitFor(() => document.querySelector('[data-select-all-files]') && !document.querySelector('[role="option"]'));
+	}
+
+	async function checkMissingPaths(wcId) {
+		await filterByStatus('删除');
+		const row = (path) => document.querySelector(`.file-row[data-path="${path}"]`);
+		await waitFor(() => row('gone') && row('already.txt'));
+		assert(!row('already.txt').querySelector('input'), 'Already scheduled deletions are excluded from the selection');
+		row('gone').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+		const action = () => [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent.trim() === '标记为删除');
+		await waitFor(action);
+		action().click();
+		await waitFor(() => document.querySelector('.dialog-description')?.textContent.includes('已选 1 项，共涉及 126 个路径'));
+		assert(document.querySelector('.review-path code').textContent.startsWith('gone/'), 'Marking a missing folder shows the additional children');
+		button('返回检查').click();
+		await waitFor(() => !document.querySelector('[role="dialog"]'));
+		row('absent.txt').querySelector('.file-name').click();
+		await waitFor(() => document.querySelector('.detail-bottom-actions')?.textContent.includes('标记为删除'));
+		await invoke('smoke_menu', { action: 'cmd-a' });
+		await waitFor(() => button('标记为删除（127 项）'));
+		assert(window.getSelection().isCollapsed, 'Command-A selects all 127 missing paths across the virtual list');
+		await invoke('smoke_snapshot', { name: 'missing' });
+		row('absent.txt').querySelector('input').click();
+		await waitFor(() => button('标记为删除（126 项）'));
+		button('标记为删除（126 项）').click();
+		await waitFor(() => row('gone')?.querySelector('.status-badge.deleted') && button('标记为删除（0 项）')?.disabled && button('标记为删除')?.disabled === false);
+		const { files } = await window.svnbox.call('status', { wcId });
+		assert(
+			files.filter((file) => file.item === 'deleted').length === 127 && files.find((file) => file.path === 'absent.txt')?.item === 'missing',
+			'Batch marking leaves unchecked files missing',
+		);
+		button('标记为删除').click();
+		await waitFor(() => row('absent.txt')?.querySelector('.status-badge.deleted') && !document.querySelector('[data-select-all-files]'));
+		assert(!document.querySelector('[role="dialog"]'), 'The details panel can mark a single missing file directly');
+	}
+
+	async function checkBatchAdd(wcId) {
+		await filterByStatus('未受控');
 		const all = document.querySelector('[data-select-all-files]');
 		const rows = () => [...document.querySelectorAll('.file-row input[type="checkbox"]')];
 		assert(rows().length > 0 && rows().length < 80, 'The batch includes paths outside the virtual viewport');
@@ -130,6 +167,7 @@
 			entry.message === '' && entry.paths.length === 1 && entry.paths[0].path === '/trunk/README.md',
 			'A single click commits the selected file with an empty SVN log message',
 		);
+		await checkMissingPaths(wcId);
 		await checkBatchAdd(wcId);
 		let update = await window.svnbox.call('appUpdate', { action: 'status' });
 		assert(update.phase === 'idle', 'An isolated updater fixture starts without automatic checks');

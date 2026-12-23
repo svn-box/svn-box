@@ -81,6 +81,7 @@ export const schemas = {
 			'add',
 			'rename',
 			'delete',
+			'mark-deleted',
 			'ignore',
 			'revert',
 			'resolve',

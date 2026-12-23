@@ -2,12 +2,13 @@ use crate::{model::*, runner::Context, state::Backend};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 
-const ACTIONS: [&str; 15] = [
+const ACTIONS: [&str; 16] = [
     "commit",
     "update",
     "add",
     "rename",
     "delete",
+    "mark-deleted",
     "ignore",
     "revert",
     "resolve",

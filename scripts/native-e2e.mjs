@@ -37,8 +37,15 @@ try {
 	svn('checkout', `${url}/trunk`, wc);
 	await writeFile(join(wc, 'README.md'), 'initial\n');
 	await writeFile(join(wc, 'other.txt'), 'other\n');
+	await writeFile(join(wc, 'absent.txt'), 'missing file\n');
+	await writeFile(join(wc, 'already.txt'), 'scheduled deletion\n');
+	await mkdir(join(wc, 'gone'));
+	await Promise.all(Array.from({ length: 125 }, (_, index) => writeFile(join(wc, 'gone', `item-${index}.txt`), 'missing child\n')));
 	svn('add', '--force', wc);
 	svn('commit', wc, '-m', 'Initial files');
+	svn('delete', join(wc, 'already.txt'));
+	await rm(join(wc, 'absent.txt'));
+	await rm(join(wc, 'gone'), { recursive: true });
 	await writeFile(join(wc, 'README.md'), 'native edit\n');
 	await writeFile(join(wc, 'other.txt'), 'other native edit\n');
 	await Promise.all(Array.from({ length: 80 }, (_, index) => writeFile(join(wc, `batch-${index}.txt`), 'unversioned\n')));

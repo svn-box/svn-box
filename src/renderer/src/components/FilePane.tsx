@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, ChevronDown, LoaderCircle, MoreHorizontal, Plus, Search } from 'lucide-react';
-import { isChanged, isConflict, type FileStatus, type Filter, type WorkingCopy, type WorkspaceSession } from '../../../shared/types';
+import { CheckCircle2, ChevronDown, LoaderCircle, MoreHorizontal, Plus, Search, Trash2 } from 'lucide-react';
+import { canMarkDeleted, isChanged, isConflict, type FileStatus, type Filter, type WorkingCopy, type WorkspaceSession } from '../../../shared/types';
 import { MAX_PATHS } from '../../../shared/validation';
 import { useStatus } from '../queries/hooks';
 import { useSessionSlice, workspaceStore } from '../state/workspace';
@@ -19,7 +19,7 @@ export function FilePane({
 	setContext,
 	compareFile,
 	onTogglePreview,
-	onAdd,
+	requestReview,
 	busy,
 }: {
 	wc: WorkingCopy;
@@ -27,7 +27,7 @@ export function FilePane({
 	setContext: (context: FileContext) => void;
 	compareFile: (path: string) => void;
 	onTogglePreview: () => void;
-	onAdd: (paths: string[]) => void;
+	requestReview: (action: 'add' | 'mark-deleted', paths: string[]) => unknown;
 	busy: boolean;
 }) {
 	const { t } = useTranslation();
@@ -89,21 +89,26 @@ export function FilePane({
 		});
 	}, [snapshot, session.view, session.filter, session.expanded, fileSearch]);
 	const adding = session.filter === 'unversioned';
-	const addable = useMemo(
-		() => new Set(adding ? visibleFiles.filter((file) => file.item === 'unversioned' && !file.external).map((file) => file.path) : []),
-		[adding, visibleFiles],
-	);
+	const selectable = useMemo(() => {
+		if (!adding && session.filter !== 'deleted') {
+			return new Set<string>();
+		}
+		const eligible = adding ? visibleFiles.filter((file) => file.item === 'unversioned' && !file.external) : visibleFiles.filter(canMarkDeleted);
+		return new Set(eligible.map((file) => file.path));
+	}, [adding, session.filter, visibleFiles]);
+	const batch = adding || selectable.size > 0;
+	const selectAllLabel = t(adding ? 'filePane.selectAllResults' : 'filePane.selectAllMissing');
 	const [checked, setChecked] = useState<Set<string>>(() => new Set());
 	useLayoutEffect(() => {
 		setChecked(new Set());
 	}, [fileSearch, session.filter, session.view]);
 	useLayoutEffect(() => {
 		setChecked((previous) => {
-			const remaining = new Set([...previous].filter((path) => addable.has(path)));
+			const remaining = new Set([...previous].filter((path) => selectable.has(path)));
 			return remaining.size === previous.size ? previous : remaining;
 		});
-	}, [addable]);
-	const allChecked = addable.size > 0 && checked.size === addable.size;
+	}, [selectable]);
+	const allChecked = selectable.size > 0 && checked.size === selectable.size;
 	const overLimit = checked.size > MAX_PATHS;
 
 	function togglePath(path: string, include: boolean) {
@@ -207,7 +212,7 @@ export function FilePane({
 		<div
 			ref={pane}
 			className="file-pane"
-			data-unversioned-list={adding ? '' : undefined}
+			data-selectable-list={batch ? '' : undefined}
 			tabIndex={0}
 			aria-label={t('filePane.fileAndHistoryListArrowKeysToBrowse')}
 			onKeyDown={navigateList}
@@ -258,21 +263,21 @@ export function FilePane({
 			<div className="file-table-header" ref={fileHeader}>
 				<div className="table-head file-columns" style={{ minWidth: fileListMinWidth }}>
 					<span>
-						{adding && (
+						{batch && (
 							<input
 								type="checkbox"
 								data-select-all-files
-								aria-label={t('filePane.selectAllResults')}
-								title={t('filePane.selectAllResults')}
+								aria-label={selectAllLabel}
+								title={selectAllLabel}
 								checked={allChecked}
-								disabled={!addable.size}
+								disabled={!selectable.size}
 								ref={(input) => {
 									if (input) {
 										input.indeterminate = checked.size > 0 && !allChecked;
 									}
 								}}
 								onPointerDown={(event) => event.currentTarget.focus()}
-								onChange={(event) => setChecked(event.target.checked ? new Set(addable) : new Set())}
+								onChange={(event) => setChecked(event.target.checked ? new Set(selectable) : new Set())}
 							/>
 						)}
 						{t('filePane.name')}
@@ -319,11 +324,11 @@ export function FilePane({
 								expanded={session.expanded.includes(file.path)}
 								showParent={!treeView}
 								checkbox={
-									adding ? (
+									adding || selectable.has(file.path) ? (
 										<input
 											type="checkbox"
-											aria-label={t('filePane.selectForAdd', { path: file.path })}
-											disabled={!addable.has(file.path)}
+											aria-label={t(adding ? 'filePane.selectForAdd' : 'filePane.selectForDeletion', { path: file.path })}
+											disabled={!selectable.has(file.path)}
 											checked={checked.has(file.path)}
 											onPointerDown={(event) => event.currentTarget.focus()}
 											onChange={(event) => togglePath(file.path, event.target.checked)}
@@ -377,7 +382,7 @@ export function FilePane({
 			<div className="list-footer">
 				<span>
 					{overLimit ? t('svn.theOperationExceedsPathsSelectASmallerScope') : t('filePane.paths', { count: visibleFiles.length })}
-					{!adding && (
+					{!batch && (
 						<>
 							<span className="separator-dot">·</span>
 							{t('filePane.changes', { count: changed.length })}
@@ -385,10 +390,10 @@ export function FilePane({
 						</>
 					)}
 				</span>
-				{adding ? (
-					<Button size="sm" disabled={busy || !checked.size || overLimit} onClick={() => onAdd([...checked])}>
-						<Plus />
-						{t('filePane.addSelected', { count: checked.size })}
+				{batch ? (
+					<Button size="sm" disabled={busy || !checked.size || overLimit} onClick={() => void requestReview(adding ? 'add' : 'mark-deleted', [...checked])}>
+						{adding ? <Plus /> : <Trash2 />}
+						{t(adding ? 'filePane.addSelected' : 'filePane.markSelectedDeleted', { count: checked.size })}
 					</Button>
 				) : (
 					<span>{t('filePane.selectAFileForDetailsChooseTheScope')}</span>

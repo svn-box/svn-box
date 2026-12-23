@@ -167,6 +167,7 @@ export type Action =
 	| 'add'
 	| 'rename'
 	| 'delete'
+	| 'mark-deleted'
 	| 'ignore'
 	| 'revert'
 	| 'resolve'
@@ -295,3 +296,5 @@ export const isChanged = (file: FileStatus): boolean =>
 	!['normal', 'none', 'external', 'ignored', 'unversioned'].includes(file.item) || ['modified', 'conflicted'].includes(file.props) || file.treeConflicted || file.copied;
 
 export const isConflict = (file: FileStatus): boolean => file.item === 'conflicted' || file.props === 'conflicted' || file.treeConflicted;
+
+export const canMarkDeleted = (file: FileStatus): boolean => file.item === 'missing' && file.path !== '.' && !file.external && !isConflict(file);

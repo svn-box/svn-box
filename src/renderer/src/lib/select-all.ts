@@ -7,7 +7,7 @@ export function selectAllInFocus() {
 		focus.select();
 		return;
 	}
-	const pane = focus.closest('[data-unversioned-list]');
+	const pane = focus.closest('[data-selectable-list]');
 	if (pane && (focus === pane || focus.closest('.file-table-header, .virtual-list'))) {
 		const all = pane.querySelector<HTMLInputElement>('[data-select-all-files]');
 		if (all && !all.checked && !all.disabled) {

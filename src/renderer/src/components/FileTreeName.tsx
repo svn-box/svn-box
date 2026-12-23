@@ -55,7 +55,7 @@ export function FileTreeName({
 				<FileIcon path={file.path} kind={file.kind} />
 				<span className="file-label truncate">
 					{name}
-					{checkbox && file.kind === 'dir' && <small>{t('filePane.includesChildren')}</small>}
+					{checkbox && file.kind === 'dir' && file.item === 'unversioned' && <small>{t('filePane.includesChildren')}</small>}
 					{showParent && parent && <small>{parent}</small>}
 				</span>
 				{file.movedFrom && (

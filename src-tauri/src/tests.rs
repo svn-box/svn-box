@@ -289,6 +289,93 @@ fn recovery_creates_a_verified_backup_and_restores_it() {
 }
 
 #[test]
+fn missing_paths_can_be_marked_then_committed_without_other_edits() {
+    let f = fixture();
+    let directory = "目录 空格";
+    let child = "目录 空格/中文 @ 文件.txt";
+    fs::remove_dir_all(f.a.join(directory)).unwrap();
+    fs::remove_file(f.a.join("README.md")).unwrap();
+    fs::write(f.a.join("other.txt"), "local edit").unwrap();
+    let review = call(
+        &f,
+        "review",
+        json!({"wcId": f.first, "action": "mark-deleted", "paths": [directory]}),
+    );
+    assert_eq!(review["paths"], json!([directory, child]));
+    let paths = json!(["README.md", directory, child]);
+    let batch = call(
+        &f,
+        "review",
+        json!({"wcId": f.first, "action": "mark-deleted", "paths": paths}),
+    );
+    let result = execute(&f, batch);
+    assert_eq!(result["state"], "success", "{result}");
+    let status = call(&f, "status", json!({"wcId": f.first}));
+    let files = items(&status["files"]);
+    for (path, kind) in [(directory, "dir"), (child, "file"), ("README.md", "file")] {
+        let file = files.iter().find(|v| v["path"] == path).unwrap();
+        assert_eq!(file["item"], "deleted");
+        assert_eq!(file["kind"], kind);
+    }
+    assert_eq!(call(&f, "log", json!({"wcId": f.first}))[0]["revision"], 2);
+    let commit = call(
+        &f,
+        "review",
+        json!({"wcId": f.first, "action": "commit", "paths": ["README.md", directory]}),
+    );
+    assert_eq!(commit["paths"], paths);
+    let result = execute(&f, commit);
+    assert_eq!(result["state"], "success", "{result}");
+    svn(&["update", f.b.to_str().unwrap()]);
+    assert!(!f.b.join(directory).exists());
+    assert!(!f.b.join("README.md").exists());
+    assert_eq!(
+        fs::read_to_string(f.b.join("other.txt")).unwrap(),
+        "other\n"
+    );
+    assert_eq!(
+        fs::read_to_string(f.a.join("other.txt")).unwrap(),
+        "local edit"
+    );
+}
+
+#[test]
+fn marking_missing_paths_rejects_present_and_restored_targets() {
+    let f = fixture();
+    fs::remove_file(f.a.join("README.md")).unwrap();
+    for paths in [
+        json!(["."]),
+        json!(["README.md", "other.txt"]),
+        json!(["unknown"]),
+    ] {
+        assert!(f
+            .backend
+            .call(
+                "review",
+                &json!({"wcId": f.first, "action": "mark-deleted", "paths": paths}),
+                &Context::default(),
+            )
+            .is_err());
+    }
+    let review = call(
+        &f,
+        "review",
+        json!({"wcId": f.first, "action": "mark-deleted", "paths": ["README.md"]}),
+    );
+    fs::write(f.a.join("README.md"), "restored").unwrap();
+    let result = execute(&f, review);
+    assert_eq!(result["error"]["kind"], "stale", "{result}");
+    assert_eq!(
+        fs::read_to_string(f.a.join("README.md")).unwrap(),
+        "restored"
+    );
+    let snapshot = call(&f, "status", json!({"wcId": f.first}));
+    assert!(items(&snapshot["files"])
+        .iter()
+        .all(|file| file["item"] != "deleted"));
+}
+
+#[test]
 fn added_directories_moves_ignore_and_revert_preserve_scope() {
     let f = fixture();
     fs::create_dir(f.a.join("新增目录")).unwrap();

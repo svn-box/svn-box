@@ -510,7 +510,13 @@ export function ReviewDialog({ review, onClose, onExecute }: { review: Review; o
 	const [busy, setBusy] = useState(false);
 	const [checked, setChecked] = useState(false);
 	const selected = new Set(review.requested);
-	const additional = review.action === 'add' || review.action === 'commit' ? review.paths.filter((path) => !selected.has(path)) : [];
+	const scopeTitles: Partial<Record<Review['action'], string>> = {
+		add: t('dialogs.addAdditionalPaths'),
+		commit: t('dialogs.commitAdditionalPaths'),
+		'mark-deleted': t('dialogs.markAdditionalPathsDeleted'),
+	};
+	const scopeTitle = scopeTitles[review.action];
+	const additional = scopeTitle ? review.paths.filter((path) => !selected.has(path)) : [];
 	const paths = additional.length ? additional : review.paths;
 	const dangerous = ['revert', 'delete', 'resolve', 'recover', 'restore-backup', 'resolve-local', 'resolve-incoming', 'apply-merge'].includes(review.action);
 	const labels: Record<Review['action'], string> = {
@@ -519,6 +525,7 @@ export function ReviewDialog({ review, onClose, onExecute }: { review: Review; o
 		add: t('operations.add'),
 		rename: t('dialogs.confirmRename'),
 		delete: t('dialogs.deleteDiskContent'),
+		'mark-deleted': t('operations.mark-deleted'),
 		ignore: t('dialogs.setIgnoreRule'),
 		revert: t('dialogs.revertSelectedLocalChanges'),
 		resolve: t('dialogs.markAsResolved'),
@@ -532,7 +539,7 @@ export function ReviewDialog({ review, onClose, onExecute }: { review: Review; o
 	};
 	return (
 		<Modal
-			title={additional.length ? t(review.action === 'commit' ? 'dialogs.commitAdditionalPaths' : 'dialogs.addAdditionalPaths') : t('dialogs.confirmOperationScope')}
+			title={additional.length && scopeTitle ? scopeTitle : t('dialogs.confirmOperationScope')}
 			description={
 				additional.length ? t('dialogs.selectedScope', { selected: selected.size, total: review.paths.length }) : t('dialogs.filesAndPropertiesWillBeCheckedAgainBefore')
 			}

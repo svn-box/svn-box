@@ -338,6 +338,7 @@ impl Backend {
                 "revert" => vec!["revert", "--depth", "infinity"],
                 "add" => vec!["add", "--parents", "--no-ignore"],
                 "delete" => vec!["delete", "--force"],
+                "mark-deleted" => vec!["delete", "--keep-local"],
                 _ => return Err(error_message("validation", "Unsupported SVN operation")),
             }
             .into_iter()

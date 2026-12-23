@@ -128,6 +128,7 @@
 		"selectAnOperationTarget": "请选择操作目标",
 		"theScopeIncludesAnExternalManageDirectoryExternals": "操作范围包含 external；目录外部副本请单独添加，文件 external 请使用 SVN 命令行处理",
 		"fileStatusHasChangedRefreshFirst": "文件状态已变化，请重新扫描：{{path}}",
+		"resolveConflictsBeforeMarkingDeleted": "请先解决所选路径中的冲突，再标记为删除。",
 		"relatedPathAddedParentDirectoryDescendantOrOther": "关联范围：{{path}}（新增父目录、目录后代或移动另一端）",
 		"theCommitScopeIncludesConflictedMissingOrObstructed": "提交范围包含冲突、缺失或阻塞路径，请先处理",
 		"theScopeExceedsDiskEntriesSelectASmaller": "范围超过 2000 个磁盘条目，请缩小范围",
@@ -180,6 +181,7 @@
 		"add": "加入版本控制",
 		"rename": "重命名",
 		"delete": "删除路径",
+		"mark-deleted": "标记为删除",
 		"ignore": "忽略路径",
 		"revert": "撤销本地修改",
 		"resolve": "标记冲突已解决",
@@ -409,7 +411,8 @@
 		"backToReview": "返回检查",
 		"selectedScope": "已选 {{selected}} 项，共涉及 {{total}} 个路径",
 		"commitAdditionalPaths": "提交时也会包含以下路径",
-		"addAdditionalPaths": "以下路径也会加入版本控制"
+		"addAdditionalPaths": "以下路径也会加入版本控制",
+		"markAdditionalPathsDeleted": "以下缺失路径也会标记为删除"
 	},
 	"diffView": {
 		"diffPreview": "差异预览",
@@ -451,6 +454,9 @@
 		"selectAllResults": "全选当前未受控结果",
 		"selectForAdd": "勾选 {{path}} 加入版本控制",
 		"addSelected": "加入版本控制（{{count}} 项）",
+		"selectAllMissing": "全选当前结果中的缺失项",
+		"selectForDeletion": "勾选 {{path}} 标记为删除",
+		"markSelectedDeleted": "标记为删除（{{count}} 项）",
 		"includesChildren": "含子项（包括已忽略项）",
 		"containsChanges": "包含变更",
 		"noLocalChanges": "无本地修改",
